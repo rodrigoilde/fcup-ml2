@@ -1,8 +1,8 @@
 # arrays pré-processados, o main.ipynb volta a criá-los
 cache/
-# modelos treinados; só guardamos o do smoke run da RNN, que a secção 5 usa
+# modelos treinados; só guardamos o do fold 0 da RNN com λ = 0.5, que a secção 5 usa
 results/models/*
-!results/models/rnn_smoke_fold0.keras
+!results/models/rnn_L05_fold0.keras
 __pycache__/
 .ipynb_checkpoints/
 .DS_Store

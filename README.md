@@ -21,18 +21,17 @@ problema:
 3. Do áudio às entradas das redes
 4. Modelos
 5. Treino e validação
-6. Avaliação e métricas
-7. Consequências práticas
-8. Próximos passos
+6. Avaliação na cross-validation e escolha dos modelos
+7. Avaliação no teste
+8. Previsões nos dados ocultos
+9. Consequências práticas e conclusões
 
 Fora do notebook só está `src/training.py`, com a maquinaria de treino do Keras (o dataset de crops, a inferência por
 janelas, o callback de early stopping e o ciclo de CV). A métrica e as regras de decisão são definidas no notebook e
 passadas a esse código como argumento.
 
-Estado no checkpoint de 5 de novembro de 2026: já fizemos a exploração dos dados, o protocolo de avaliação, a
-métrica, o pré-processamento dos dois modelos e uma primeira CNN avaliada com cross-validation. A RNN já corre do
-início ao fim (smoke run num fold), mas ainda não foi avaliada com CV nem afinada. O conjunto de teste ainda não foi
-usado.
+As duas redes foram avaliadas com cross-validation de 5 folds e, uma única vez, no conjunto de teste. As previsões
+para os dados ocultos são geradas na secção 8 e ficam em `results/`.
 
 ## Instalação
 
@@ -52,6 +51,11 @@ do CirCor (v1.0.3) ao lado deste repositório:
 
 Para usar outra pasta, basta definir a variável de ambiente `CIRCOR_DIR`.
 
+Os dados ocultos são procurados em `../CirCor_test_students/` (com a pasta `test_data/` e o template
+`PLX_GYY_test_results.csv`), ou na pasta indicada em `HIDDEN_DIR`. A secção 8 escreve as previsões em
+`results/<GROUP_TAG>_test_results.csv`, e o `GROUP_TAG` (turma e grupo) está na célula de setup. Se a pasta não
+existir, o notebook salta essa parte.
+
 ## Como correr
 
 ```bash
@@ -63,16 +67,23 @@ feito à mão, as regras de decisão, os pares de IDs ligados, a divisão e os r
 próprio notebook, junto do código que verificam. O `splits/splits.csv` vem no repositório, e o notebook
 volta a calcular a divisão e confirma que dá exatamente o mesmo. Se o ficheiro não existir, é o notebook que o cria.
 
-Na célula de setup do `main.ipynb` há dois interruptores:
+Por defeito o notebook não treina nada: usa as previsões out-of-fold, as curvas e os modelos dos folds guardados em
+`results/`, e só treina uma configuração se faltar algum desses ficheiros. Para treinar tudo de novo há duas variáveis
+de ambiente:
 
-| Interruptor | `False` (por defeito) | `True` |
+```bash
+RETRAIN_CNN=1 RETRAIN_RNN=1 jupyter notebook main.ipynb
+```
+
+| Variável | O que treina | Tempo no CPU de um portátil |
 |---|---|---|
-| `RETRAIN_CNN` | usa as previsões out-of-fold guardadas em `results/` (e treina se não existirem) | CV de 5 folds das duas configurações, uns 35 min no CPU de um portátil |
-| `RETRAIN_RNN` | usa os resultados guardados do smoke run (e treina se não existirem) | smoke run no fold 0, poucos minutos |
+| `RETRAIN_CNN=1` | CV de 5 folds das duas configurações da CNN (E1 e E2) | uns 35 min |
+| `RETRAIN_RNN=1` | CV de 5 folds das duas configurações da RNN (λ = 0.5 e λ = 0) | uns 45 min |
 
-Com os resultados guardados, o notebook corre em poucos minutos. Os arrays pré-processados ficam em `cache/` e os
-modelos treinados em `results/models/`. As duas pastas são criadas automaticamente e não estão no git. A exceção é o
-modelo do smoke run da RNN, que a secção 5 do notebook precisa.
+O setup liga o determinismo das operações do TensorFlow, por isso voltar a treinar na mesma máquina dá exatamente os
+mesmos resultados. Sem treinar, o notebook corre em poucos minutos. Os arrays pré-processados ficam em `cache/` e os
+modelos treinados em `results/models/`. As duas pastas são criadas automaticamente e não estão no git, com exceção do
+modelo do fold 0 da RNN com λ = 0.5, que a secção 5 usa para mostrar a saída seg.
 
 ## Protocolo de avaliação
 
@@ -80,26 +91,40 @@ Agrupamos por criança e não só pelo Patient ID. Há 70 crianças que foram gr
 com dois Patient ID, ligados pelo `Additional ID`. Os IDs ligados ficam com o mesmo `group_id` e vão sempre para o
 mesmo subconjunto.
 
-O conjunto de teste tem 20% dos pacientes (189) e está estratificado por sopro x campanha. Ainda não foi usado e só
-vai ser usado uma vez, no fim. Para todas as decisões sobre os modelos usamos cross-validation de 5 folds nos
-restantes 753 pacientes (o conjunto de desenvolvimento). As análises do áudio que levaram às escolhas de
+O conjunto de teste tem 20% dos pacientes (189) e está estratificado por sopro x campanha. Só foi usado uma vez, no
+fim (secção 7), com as configurações já escolhidas. Para todas as decisões sobre os modelos (incluindo qual mandar
+para os dados ocultos) usamos cross-validation de 5 folds nos restantes 753 pacientes (o conjunto de
+desenvolvimento). As análises do áudio que levaram às escolhas de
 pré-processamento também usam só o conjunto de desenvolvimento.
 
 Fazemos uma previsão por paciente. Na matriz de confusão por paciente, as linhas são a classe prevista e as colunas a
 verdadeira, como na Tabela 1 do enunciado.
 
-## Resultados até agora (desenvolvimento, CV de 5 folds, out-of-fold, por paciente)
+## Resultados
+
+Desenvolvimento, CV de 5 folds, previsões out-of-fold, por paciente:
 
 | Modelo | Loss | Agregação / decisão | WA (média ± desvio padrão nos folds) |
 |---|---|---|---|
 | prever sempre Present (referência) | - | - | 0.499 |
-| CNN 1D, E1 | CE com class weights | média / argmax | 0.779 ± 0.025 |
-| CNN 1D, E2 | CE sem pesos | máximo para Present / regra de Bayes para o WA | 0.821 ± 0.025 |
-| BiGRU multitarefa (smoke run) | CE + 0.5 x CE da segmentação | máximo para Present / Bayes | 0.806 (só no fold 0, não dá para comparar) |
+| CNN 1D, E1 | CE com class weights | média / argmax | 0.783 ± 0.042 |
+| CNN 1D, E2 | CE sem pesos | máximo para Present / regra de Bayes para o WA | 0.817 ± 0.027 |
+| BiGRU multitarefa, λ = 0.5 | CE + 0.5 x CE da segmentação | máximo para Present / Bayes | 0.816 ± 0.033 |
+| BiGRU sem saída auxiliar, λ = 0 | CE | máximo para Present / Bayes | 0.800 ± 0.020 |
 
-São valores de validação: a época do early stopping é escolhida no mesmo fold, por isso são otimistas. As matrizes de
-confusão, as métricas adicionais e a interpretação estão na secção 6 do `main.ipynb`, e o que isto quer dizer na
-prática está na secção 7.
+São valores de validação: a época do early stopping é escolhida no mesmo fold, por isso são otimistas. Com estes
+resultados escolhemos a E2 e a BiGRU com λ = 0.5, e a E2 para os dados ocultos.
+
+Teste (189 pacientes, avaliado uma vez), com o ensemble dos 5 modelos dos folds de cada configuração:
+
+| Modelo | WA | IC 95% (bootstrap) | WA de cada modelo de fold (média ± dp) | Recall P / U / A |
+|---|---|---|---|---|
+| prever sempre Present (referência) | 0.499 | - | - | 1 / 0 / 0 |
+| CNN 1D, E2 | 0.812 | 0.737 a 0.877 | 0.799 ± 0.014 | 0.917 / 0.071 / 0.899 |
+| BiGRU multitarefa, λ = 0.5 | 0.812 | 0.741 a 0.875 | 0.790 ± 0.043 | 0.944 / 0.000 / 0.885 |
+
+As matrizes de confusão, as métricas adicionais (recall de cada classe) e a interpretação estão nas secções 6 (CV) e
+7 (teste) do `main.ipynb`. O que isto quer dizer na prática, as conclusões e as limitações estão na secção 9.
 
 ## Estrutura do repositório
 
@@ -107,6 +132,6 @@ prática está na secção 7.
 main.ipynb           o notebook entregável (executado, com outputs), com quase todo o código
 src/training.py      maquinaria de treino: dataset de crops, inferência por janelas, early stopping, ciclo de CV
 splits/splits.csv    a divisão fixa (o notebook confirma que é reproduzível)
-results/             previsões out-of-fold, resumos da CV, figuras
+results/             previsões out-of-fold, curvas, resumos da CV, figuras e (em results/models/) os modelos dos folds
 docs/                notas de planeamento e do checkpoint (internas)
 ```
