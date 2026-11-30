@@ -67,9 +67,12 @@ feito à mão, as regras de decisão, os pares de IDs ligados, a divisão e os r
 próprio notebook, junto do código que verificam. O `splits/splits.csv` vem no repositório, e o notebook
 volta a calcular a divisão e confirma que dá exatamente o mesmo. Se o ficheiro não existir, é o notebook que o cria.
 
-Por defeito o notebook não treina nada: usa as previsões out-of-fold, as curvas e os modelos dos folds guardados em
-`results/`, e só treina uma configuração se faltar algum desses ficheiros. Para treinar tudo de novo há duas variáveis
-de ambiente:
+O notebook só treina uma configuração se faltar algum dos seus ficheiros em `results/`: as previsões out-of-fold, as
+curvas ou os modelos dos 5 folds. Os modelos dos folds não vêm com o código, porque são 20 ficheiros com cerca de 45 MB.
+Por isso, na primeira execução o notebook treina as quatro configurações, o que demora uns 80 min no CPU de um
+portátil, e volta a escrever os ficheiros de `results/`. Os outputs que estão no `main.ipynb` e o CSV dos dados ocultos
+que entregámos são os da nossa execução. Depois da primeira vez os modelos ficam guardados e o notebook já não treina
+nada. Para obrigar a treinar tudo de novo há duas variáveis de ambiente:
 
 ```bash
 RETRAIN_CNN=1 RETRAIN_RNN=1 jupyter notebook main.ipynb
@@ -81,9 +84,9 @@ RETRAIN_CNN=1 RETRAIN_RNN=1 jupyter notebook main.ipynb
 | `RETRAIN_RNN=1` | CV de 5 folds das duas configurações da RNN (λ = 0.5 e λ = 0) | uns 45 min |
 
 O setup liga o determinismo das operações do TensorFlow, por isso voltar a treinar na mesma máquina dá exatamente os
-mesmos resultados. Sem treinar, o notebook corre em poucos minutos. Os arrays pré-processados ficam em `cache/` e os
-modelos treinados em `results/models/`. As duas pastas são criadas automaticamente e não estão no git, com exceção do
-modelo do fold 0 da RNN com λ = 0.5, que a secção 5 usa para mostrar a saída seg.
+mesmos resultados. Noutra máquina, ou com outras versões das bibliotecas, os números podem mudar um pouco. Sem treinar,
+o notebook corre em poucos minutos. Os arrays pré-processados ficam em `cache/` e os modelos treinados em
+`results/models/`, e as duas pastas são criadas automaticamente.
 
 ## Protocolo de avaliação
 
@@ -132,5 +135,5 @@ As matrizes de confusão, as métricas adicionais (recall de cada classe) e a in
 main.ipynb           o notebook entregável (executado, com outputs), com quase todo o código
 src/training.py      maquinaria de treino: dataset de crops, inferência por janelas, early stopping, ciclo de CV
 splits/splits.csv    a divisão fixa (o notebook confirma que é reproduzível)
-results/             previsões out-of-fold, curvas, resumos da CV, figuras e (em results/models/) os modelos dos folds
+results/             previsões out-of-fold, curvas, resumos da CV, figuras e o CSV dos dados ocultos
 ```
