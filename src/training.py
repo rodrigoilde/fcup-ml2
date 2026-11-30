@@ -72,31 +72,20 @@ class CropDataset(keras.utils.PyDataset):
         return x, y, w
 
 
-def predict_recordings(model, arrays, names, win, classes, hop=None, multitask=False, max_windows=1024):
+def predict_recordings(model, arrays, names, win, classes, hop=None, multitask=False):
     """Passa janelas deslizantes por cada gravação e faz a média das probabilidades das janelas. Devolve uma linha
-    por gravação com as colunas p_<classe>. As janelas de várias gravações vão juntas para o mesmo predict, que
-    assim é bem mais rápido."""
-    hop = hop or win // 2
+    por gravação com as colunas p_<classe>."""
+    if hop is None:
+        hop = win // 2
     names = list(names)
-    probs = np.zeros((len(names), len(classes)), dtype=np.float32)
-    buf, owner = [], []
-
-    def flush():
-        out = model.predict(np.concatenate(buf).astype(np.float32), batch_size=256, verbose=0)
-        out = out["murmur"] if multitask else out
-        own = np.concatenate(owner)
-        for r in np.unique(own):
-            probs[r] = out[own == r].mean(axis=0)
-        buf.clear(); owner.clear()
-
-    for r, name in enumerate(names):
+    probs = []
+    for name in names:
         x = arrays[name][0] if multitask else arrays[name]
-        w = sliding_windows(x, win, hop)
-        buf.append(w); owner.append(np.full(len(w), r))
-        if sum(len(b) for b in buf) >= max_windows:
-            flush()
-    if buf:
-        flush()
+        windows = sliding_windows(x, win, hop).astype(np.float32)
+        out = model.predict_on_batch(windows)
+        if multitask:
+            out = out["murmur"]
+        probs.append(np.mean(out, axis=0))
     return pd.DataFrame(probs, columns=[f"p_{c}" for c in classes]).assign(recording=names)
 
 
