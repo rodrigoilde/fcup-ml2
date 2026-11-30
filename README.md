@@ -133,5 +133,4 @@ main.ipynb           o notebook entregável (executado, com outputs), com quase 
 src/training.py      maquinaria de treino: dataset de crops, inferência por janelas, early stopping, ciclo de CV
 splits/splits.csv    a divisão fixa (o notebook confirma que é reproduzível)
 results/             previsões out-of-fold, curvas, resumos da CV, figuras e (em results/models/) os modelos dos folds
-docs/                notas de planeamento e do checkpoint (internas)
 ```
